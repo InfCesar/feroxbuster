@@ -17,7 +17,8 @@ use crate::{
 use anyhow::{anyhow, Context, Result};
 use clap::{parser::ValueSource, ArgMatches};
 use regex::Regex;
-use reqwest::{Client, Method, StatusCode, Url};
+use url::Url;
+use wreq::{Client, Method, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 use std::{
@@ -138,11 +139,11 @@ pub struct Configuration {
     #[serde(default)]
     pub filter_status: Vec<u16>,
 
-    /// Instance of [reqwest::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
+    /// Instance of [wreq::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
     #[serde(skip)]
     pub client: Client,
 
-    /// Instance of [reqwest::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
+    /// Instance of [wreq::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
     #[serde(skip)]
     pub replay_client: Option<Client>,
 

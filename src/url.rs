@@ -1,11 +1,11 @@
 use crate::utils::parse_url_with_raw_path;
 use crate::{event_handlers::Handles, statistics::StatError::UrlFormat, Command::AddError};
 use anyhow::{anyhow, bail, Result};
-use reqwest::Url;
+use url::Url;
 use std::collections::HashSet;
 use std::{fmt, sync::Arc};
 
-/// Trait extension for reqwest::Url to add scope checking functionality
+/// Trait extension for url::Url to add scope checking functionality
 pub trait UrlExt {
     /// Check if this URL is allowed based on scope configuration
     ///
@@ -101,7 +101,7 @@ impl FeroxUrl {
         }
     }
 
-    /// Create new FeroxUrl given a target url as a reqwest::Url
+    /// Create new FeroxUrl given a target url as a url::Url
     pub fn from_url(target: &Url, handles: Arc<Handles>) -> Self {
         Self {
             handles,
@@ -161,7 +161,7 @@ impl FeroxUrl {
 
         if Url::parse(word).is_ok() {
             // when a full url is passed in as a word to be joined to a base url using
-            // reqwest::Url::join, the result is that the word (url) completely overwrites the base
+            // url::Url::join, the result is that the word (url) completely overwrites the base
             // url, potentially resulting in requests to places that aren't actually the target
             // specified.
             //
@@ -173,7 +173,7 @@ impl FeroxUrl {
             bail!(message);
         }
 
-        // from reqwest::Url::join
+        // from url::Url::join
         //   Note: a trailing slash is significant. Without it, the last path component
         //   is considered to be a “file” name to be removed to get at the “directory”
         //   that is used as the base
@@ -416,7 +416,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/stuff").unwrap()
+            url::Url::parse("http://localhost/stuff").unwrap()
         );
     }
 
@@ -426,7 +426,7 @@ mod tests {
         let handles = Arc::new(Handles::for_testing(None, None).0);
         let url = FeroxUrl::from_string("http://localhost", handles);
         let formatted = url.format("", None).unwrap();
-        assert_eq!(formatted, reqwest::Url::parse("http://localhost").unwrap());
+        assert_eq!(formatted, url::Url::parse("http://localhost").unwrap());
     }
 
     #[test]
@@ -443,7 +443,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/lazer?stuff=things").unwrap()
+            url::Url::parse("http://localhost/lazer?stuff=things").unwrap()
         );
     }
 
@@ -461,7 +461,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/?stuff=things").unwrap()
+            url::Url::parse("http://localhost/?stuff=things").unwrap()
         );
     }
 
@@ -483,7 +483,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/stuff").unwrap()
+            url::Url::parse("http://localhost/stuff").unwrap()
         );
     }
 
@@ -496,7 +496,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/stuff/").unwrap()
+            url::Url::parse("http://localhost/stuff/").unwrap()
         );
     }
 
@@ -509,7 +509,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            reqwest::Url::parse("http://localhost/upload/img").unwrap()
+            url::Url::parse("http://localhost/upload/img").unwrap()
         );
     }
 
@@ -522,7 +522,7 @@ mod tests {
             let to_check = format!("http://localhost/upload/ferox.{ext}");
             assert_eq!(
                 url.format("//upload/ferox", Some(ext)).unwrap(),
-                reqwest::Url::parse(&to_check[..]).unwrap()
+                url::Url::parse(&to_check[..]).unwrap()
             );
         }
     }

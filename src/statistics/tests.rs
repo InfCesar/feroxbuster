@@ -6,7 +6,7 @@ use crate::{
     CommandSender, Joiner,
 };
 use anyhow::Result;
-use reqwest::StatusCode;
+use wreq::StatusCode;
 use std::sync::Arc;
 use tempfile::NamedTempFile;
 

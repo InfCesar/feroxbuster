@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::StatusCode;
+use wreq::StatusCode;
 use tokio::sync::oneshot::Sender;
 
 use crate::response::FeroxResponse;

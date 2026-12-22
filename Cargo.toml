@@ -35,8 +35,13 @@ tokio = { version = "1.47", features = ["full"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 log = "0.4"
 env_logger = "0.11"
-reqwest = { version = "0.12", features = ["socks", "native-tls-alpn"] }
-# uses feature unification to add 'serde' to reqwest::Url
+# browser-impersonating HTTP client: matches a real browser's TLS/JA3/JA4 and
+# HTTP/2 fingerprints (BoringSSL under the hood) so requests aren't trivially
+# flagged by WAFs the way the stock Rust TLS stack is. drop-in reqwest-like API.
+wreq = { version = "0.15", features = ["socks", "gzip", "brotli", "deflate", "zstd"] }
+wreq-util = "0.1"
+rand = "0.8"
+# uses feature unification to add 'serde' to url::Url
 url = { version = "2.5", features = ["serde"] }
 serde_regex = "1.1"
 clap = { version = "4.5", features = ["wrap_help", "cargo"] }

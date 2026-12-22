@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use reqwest::StatusCode;
+use wreq::StatusCode;
 use serde::{ser::SerializeStruct, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
@@ -795,8 +795,8 @@ mod tests {
     async fn statistics_handler_increments_403_via_status_code() {
         let (task, handle) = setup_stats_test();
 
-        let err = Command::AddStatus(reqwest::StatusCode::FORBIDDEN);
-        let err2 = Command::AddStatus(reqwest::StatusCode::FORBIDDEN);
+        let err = Command::AddStatus(wreq::StatusCode::FORBIDDEN);
+        let err2 = Command::AddStatus(wreq::StatusCode::FORBIDDEN);
 
         handle.tx.send(err).unwrap_or_default();
         handle.tx.send(err2).unwrap_or_default();
@@ -816,8 +816,8 @@ mod tests {
     async fn statistics_handler_increments_500_via_status_code() -> Result<()> {
         let (task, handle) = setup_stats_test();
 
-        let err = Command::AddStatus(reqwest::StatusCode::INTERNAL_SERVER_ERROR);
-        let err2 = Command::AddStatus(reqwest::StatusCode::INTERNAL_SERVER_ERROR);
+        let err = Command::AddStatus(wreq::StatusCode::INTERNAL_SERVER_ERROR);
+        let err2 = Command::AddStatus(wreq::StatusCode::INTERNAL_SERVER_ERROR);
 
         handle.tx.send(err)?;
         handle.tx.send(err2)?;

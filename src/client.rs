@@ -1,12 +1,18 @@
 use crate::url::UrlExt;
 use anyhow::{Context, Result};
-use reqwest::header::HeaderMap;
-use reqwest::{redirect::Policy, Client, Proxy};
 use std::collections::HashMap;
 use std::convert::TryInto;
 use std::path::Path;
 use std::time::Duration;
 use url::Url;
+use wreq::header::HeaderMap;
+use wreq::{redirect::Policy, CertStore, Client, Identity, Proxy};
+use wreq_util::Emulation;
+
+/// Browser profile whose TLS/JA3/JA4 and HTTP/2 fingerprints are emulated on every
+/// request. Kept in sync with a recent desktop Chrome; the matching User-Agent and
+/// header order are supplied by the emulation itself.
+const EMULATION: Emulation = Emulation::Chrome137;
 
 /// Configuration struct for initializing a reqwest client
 pub struct ClientConfig<'a, I>
@@ -67,7 +73,7 @@ where
     }
 }
 
-/// Create and return an instance of [reqwest::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
+/// Create and return an instance of [wreq::Client](https://docs.rs/reqwest/latest/reqwest/struct.Client.html)
 /// with optional scope-aware redirect handling
 pub fn initialize<I>(config: ClientConfig<'_, I>) -> Result<Client>
 where
@@ -79,12 +85,22 @@ where
     let header_map: HeaderMap = config.headers.try_into()?;
 
     let mut client = Client::builder()
+        // emulate a real browser's TLS/JA3/JA4 + HTTP/2 fingerprint. This is what lets
+        // requests blend in with normal traffic; a matching User-Agent alone is checked
+        // *after* the TLS handshake and does not change the fingerprint.
+        .emulation(EMULATION)
         .timeout(Duration::new(config.timeout, 0))
-        .user_agent(config.user_agent)
-        .danger_accept_invalid_certs(config.insecure)
+        // wreq verifies certificates by default; invert the flag for --insecure
+        .cert_verification(!config.insecure)
         .default_headers(header_map)
-        .redirect(policy)
-        .http1_title_case_headers();
+        .redirect(policy);
+
+    // Let the emulation set the User-Agent (it matches the emulated fingerprint). Only
+    // override it when the user explicitly asked for a custom one -- the built-in default
+    // of "feroxbuster/x.y.z" would contradict the fingerprint and unmask the scanner.
+    if !config.user_agent.starts_with("feroxbuster/") {
+        client = client.user_agent(config.user_agent);
+    }
 
     if let Some(some_proxy) = config.proxy {
         if !some_proxy.is_empty() {
@@ -96,34 +112,54 @@ where
         }
     }
 
-    for cert_path in config.server_certs.into_iter().flatten() {
-        let buf = std::fs::read(&cert_path)?;
+    // Custom root CAs (--server-certs) and a client certificate (--client-cert/-key) both
+    // live in wreq's CertStore, so collect them and build a single store when needed.
+    let server_certs: Vec<Vec<u8>> = match config.server_certs {
+        Some(certs) => {
+            let mut buffers = Vec::new();
+            for cert_path in certs.into_iter() {
+                buffers.push(std::fs::read(&cert_path)?);
+            }
+            buffers
+        }
+        None => Vec::new(),
+    };
 
-        let cert = match reqwest::Certificate::from_pem(&buf) {
-            Ok(cert) => cert,
-            Err(err) => reqwest::Certificate::from_der(&buf).with_context(|| {
-                format!(
-                    "{:?} does not contain a valid PEM or DER certificate\n{}",
-                    cert_path, err
-                )
-            })?,
-        };
-
-        client = client.add_root_certificate(cert);
-    }
-
-    if let (Some(cert_path), Some(key_path)) = (config.client_cert, config.client_key) {
-        if !cert_path.is_empty() && !key_path.is_empty() {
+    let identity = match (config.client_cert, config.client_key) {
+        (Some(cert_path), Some(key_path)) if !cert_path.is_empty() && !key_path.is_empty() => {
             let cert = std::fs::read(cert_path)?;
             let key = std::fs::read(key_path)?;
 
-            let identity = reqwest::Identity::from_pkcs8_pem(&cert, &key).with_context(|| {
+            Some(Identity::from_pkcs8_pem(&cert, &key).with_context(|| {
                 format!(
                     "either {cert_path} or {key_path} are invalid; expecting PEM encoded certificate and key")
-            })?;
-
-            client = client.identity(identity);
+            })?)
         }
+        _ => None,
+    };
+
+    if !server_certs.is_empty() || identity.is_some() {
+        // start from the default system roots so public CAs keep working, then add extras
+        let mut store = CertStore::builder().set_default_paths();
+
+        for buf in &server_certs {
+            // PEM certificates begin with the "-----BEGIN" armor; treat anything else as DER
+            if buf.starts_with(b"-----BEGIN") {
+                store = store.add_pem_cert(buf.as_slice());
+            } else {
+                store = store.add_der_cert(buf.as_slice());
+            }
+        }
+
+        if let Some(identity) = identity {
+            store = store.identity(identity);
+        }
+
+        let store = store
+            .build()
+            .context("the provided certificate(s)/key could not be loaded into the TLS store")?;
+
+        client = client.cert_store(store);
     }
 
     Ok(client.build()?)

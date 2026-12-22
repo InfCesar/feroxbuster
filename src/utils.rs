@@ -2,7 +2,8 @@ use anyhow::{bail, Context, Result};
 use console::{strip_ansi_codes, style, user_attended};
 use indicatif::ProgressBar;
 use regex::Regex;
-use reqwest::{Client, Method, Response, StatusCode, Url};
+use url::Url;
+use wreq::{Client, Method, Response, StatusCode};
 #[cfg(not(target_os = "windows"))]
 use rlimit::{getrlimit, setrlimit, Resource};
 use std::{
@@ -27,31 +28,29 @@ use crate::{
     send_command,
     statistics::StatError::{Certificate, Connection, Other, Redirection, Request, Timeout},
     traits::FeroxSerialize,
-    USER_AGENTS,
 };
 
 use rand::Rng;
 
-/// simple counter for grabbing 'random' user agents
-static mut USER_AGENT_CTR: usize = 0;
-
 fn random_user_agent() -> String {
     let mut rng = rand::thread_rng();
 
-    let major = rng.gen_range(120..=200);
-    let build = rng.gen_range(6000..=7500);
-    let patch = rng.gen_range(0..=200);
-    let webkit = rng.gen_range(500..=2000);
+    // keep these within ranges that match real, recent Chrome builds so the header stays
+    // plausible and close to the emulated TLS fingerprint (real Chrome always reports
+    // AppleWebKit/537.36). A version like Chrome/187 was itself an obvious bot tell.
+    let major = rng.gen_range(128..=137);
+    let build = rng.gen_range(6000..=7200);
+    let patch = rng.gen_range(0..=210);
 
     format!(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) \
-         AppleWebKit/{webkit}.36 (KHTML, like Gecko) \
-         Chrome/{major}.0.{build}.{patch} Safari/{webkit}.36"
+         AppleWebKit/537.36 (KHTML, like Gecko) \
+         Chrome/{major}.0.{build}.{patch} Safari/537.36"
     )
 }
 
 /// detects certificate-related errors by analyzing the error chain
-fn is_certificate_error(error: &reqwest::Error) -> bool {
+fn is_certificate_error(error: &wreq::Error) -> bool {
     let full_error = format!("{error:?}").to_lowercase();
     let error_msg = error.to_string().to_lowercase();
 

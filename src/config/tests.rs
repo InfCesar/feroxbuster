@@ -2,7 +2,7 @@ use super::utils::*;
 use super::*;
 use crate::{traits::FeroxSerialize, DEFAULT_CONFIG_NAME};
 use regex::Regex;
-use reqwest::Url;
+use url::Url;
 use std::{collections::HashMap, fs::write};
 use tempfile::TempDir;
 

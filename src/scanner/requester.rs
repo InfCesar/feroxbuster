@@ -679,7 +679,7 @@ impl Requester {
 mod tests {
     use std::time::Instant;
 
-    use reqwest::StatusCode;
+    use wreq::StatusCode;
 
     use crate::{
         config::Configuration,

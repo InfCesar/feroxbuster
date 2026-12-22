@@ -8,9 +8,10 @@ use std::{
 
 use anyhow::{Context, Result};
 use console::style;
-use reqwest::{
+use url::Url;
+use wreq::{
     header::{HeaderMap, HeaderName, HeaderValue},
-    Method, Response, StatusCode, Url,
+    Method, Response, StatusCode,
 };
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -73,7 +74,7 @@ pub struct FeroxResponse {
 
 /// implement Default trait for FeroxResponse
 impl Default for FeroxResponse {
-    /// return a default reqwest::Url and then normal defaults after that
+    /// return a default url::Url and then normal defaults after that
     fn default() -> Self {
         Self {
             url: Url::parse("http://localhost").unwrap(),

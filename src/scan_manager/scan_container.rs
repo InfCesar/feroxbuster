@@ -21,7 +21,7 @@ use crate::{
 };
 use anyhow::Result;
 use console::style;
-use reqwest::StatusCode;
+use wreq::StatusCode;
 use serde::{ser::SerializeSeq, Serialize, Serializer};
 use std::{
     collections::HashSet,

@@ -10,7 +10,8 @@ use crate::{
 use anyhow::Result;
 use httpmock::{Method::GET, MockServer};
 use lazy_static::lazy_static;
-use reqwest::{Client, StatusCode, Url};
+use url::Url;
+use wreq::{Client, StatusCode};
 use std::collections::HashSet;
 use tokio::sync::mpsc;
 

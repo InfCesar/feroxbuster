@@ -20,7 +20,8 @@ use crate::{
 };
 use anyhow::{bail, Context, Result};
 use futures::StreamExt;
-use reqwest::{Client, Response, StatusCode, Url};
+use url::Url;
+use wreq::{Client, Response, StatusCode};
 use scraper::{Html, Selector};
 use std::{borrow::Cow, collections::HashSet};
 
@@ -329,7 +330,7 @@ impl<'a> Extractor<'a> {
         self.extract_links_by_attr(resp_url, links, html, "link", "href");
     }
 
-    /// Given the body of a `reqwest::Response`, perform the following actions
+    /// Given the body of a `wreq::Response`, perform the following actions
     ///   - parse the body for links using the linkfinder regex
     ///   - for every link found take its url path and parse each sub-path
     ///     - example: Response contains a link fragment `homepage/assets/img/icons/handshake.svg`

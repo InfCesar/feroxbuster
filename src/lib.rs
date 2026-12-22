@@ -1,7 +1,7 @@
 #![deny(clippy::all)]
 #![allow(clippy::mutex_atomic)]
 use anyhow::Result;
-use reqwest::StatusCode;
+use wreq::StatusCode;
 use std::collections::HashSet;
 use tokio::{
     sync::mpsc::{UnboundedReceiver, UnboundedSender},
