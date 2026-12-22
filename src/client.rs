@@ -1,11 +1,9 @@
 use crate::url::UrlExt;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
-use std::convert::TryInto;
 use std::path::Path;
 use std::time::Duration;
 use url::Url;
-use wreq::header::HeaderMap;
 use wreq::{redirect::Policy, CertStore, Client, Identity, Proxy};
 use wreq_util::Emulation;
 
@@ -28,7 +26,13 @@ where
     pub redirects: bool,
     /// Whether to allow insecure connections
     pub insecure: bool,
-    /// Headers to include in requests
+    /// Headers to include in requests.
+    ///
+    /// Not consumed when building the client: applying them as wreq default_headers would
+    /// replace (wipe) the browser-emulation header set. They are instead applied per
+    /// request in `make_request`, where wreq merges them over the emulated defaults.
+    /// Kept here so the construction sites and public API stay unchanged.
+    #[allow(dead_code)]
     pub headers: &'a HashMap<String, String>,
     /// Proxy server to use for requests
     pub proxy: Option<&'a str>,
@@ -82,17 +86,22 @@ where
 {
     let policy = create_redirect_policy(&config);
 
-    let header_map: HeaderMap = config.headers.try_into()?;
-
     let mut client = Client::builder()
         // emulate a real browser's TLS/JA3/JA4 + HTTP/2 fingerprint. This is what lets
         // requests blend in with normal traffic; a matching User-Agent alone is checked
         // *after* the TLS handshake and does not change the fingerprint.
+        //
+        // NOTE: .emulation() installs the browser's full default header set (sec-ch-ua,
+        // sec-fetch-*, accept, accept-encoding, user-agent, ...) and their order. We must
+        // NOT call .default_headers() afterwards: in wreq that *replaces* the header map
+        // (std::mem::swap), which would wipe the emulated headers and leave a Chrome JA3
+        // paired with non-browser headers -- an instant giveaway to WAFs. The user's own
+        // -H headers are applied per-request in make_request(), where wreq merges them on
+        // top of these defaults without overwriting them.
         .emulation(EMULATION)
         .timeout(Duration::new(config.timeout, 0))
         // wreq verifies certificates by default; invert the flag for --insecure
         .cert_verification(!config.insecure)
-        .default_headers(header_map)
         .redirect(policy);
 
     // Let the emulation set the User-Agent (it matches the emulated fingerprint). Only

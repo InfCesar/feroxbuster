@@ -251,6 +251,14 @@ pub async fn make_request(
 
     let mut request = client.request(Method::from_bytes(method.as_bytes())?, url.to_owned());
 
+    // Apply the user's -H headers per request. wreq merges the client's browser-emulation
+    // default headers underneath these without overwriting them, so custom headers win
+    // while the emulated sec-ch-ua/sec-fetch/accept/user-agent set stays intact. Setting
+    // them as client default_headers instead would replace (and wipe) the emulated set.
+    for (name, value) in config.headers.iter() {
+        request = request.header(name.as_str(), value.as_str());
+    }
+
     if (!config.proxy.is_empty() || !config.replay_proxy.is_empty())
         && data.is_none()
         && ["post", "put", "patch"].contains(&method.to_ascii_lowercase().as_str())
